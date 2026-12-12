@@ -5,8 +5,8 @@ const html = fs.readFileSync('books.html', 'utf8');
 const bookCards = (html.match(/class="book-card"/g) || []).length;
 console.log('Total book-cards in books.html:', bookCards);
 
-if (bookCards !== 27) {
-  console.error(`Expected 27 book cards, found ${bookCards}`);
+if (bookCards !== 29) {
+  console.error(`Expected 29 book cards, found ${bookCards}`);
   process.exit(1);
 }
 
@@ -21,9 +21,9 @@ while ((match = cardRegex.exec(html)) !== null) {
   console.log(`Book #${count}: ${title.padEnd(40)} [${cat}]`);
 }
 
-if (count !== 27) {
-  console.error(`Expected 27 matched books, got ${count}`);
+if (count !== 29) {
+  console.error(`Expected 29 matched books, got ${count}`);
   process.exit(1);
 }
 
-console.log('\n=== ALL 27 CANONICAL TEXTBOOKS VERIFIED 100%! ===');
+console.log('\n=== ALL 29 CANONICAL TEXTBOOKS VERIFIED 100%! ===');

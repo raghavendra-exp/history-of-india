@@ -88,7 +88,7 @@ additional_tests = [
     ("test_art_culture_dom.js", "Art & Culture DOM Interactions"),
     ("test_society_dom.js", "Indian Society DOM & Filtering"),
     ("test_up_and_syllabus_tabs.js", "UP History & Syllabus Tabs"),
-    ("test_books_dom.js", "27 Canonical Textbooks"),
+    ("test_books_dom.js", "29 Canonical Textbooks"),
     ("test_map_dom.js", "Historical Map GPS Coordinates"),
     ("test_history_data_integrity.js", "85 Period Chapters Data Integrity"),
     ("test_revision_dom.js", "Pointer Notes & Quick Revision Hub"),
@@ -105,7 +105,7 @@ print("\n========================================================")
 print("SUCCESS: ALL BENCHMARKS STRICTLY MET AND VERIFIED!")
 print(f"  - Prelims MCQs: {len(prelims)} (Required: >=5000)")
 print(f"  - Mains Questions: {len(mains)} (Required: 200+)")
-print(f"  - 27 Canonical Textbooks & Compendiums: Fully integrated into books.html, practice questions, and filters")
+print(f"  - 29 Canonical Textbooks & Compendiums: Fully integrated into books.html, practice questions, and filters")
 print(f"  - Google Maps Engine: Real GPS coordinates, Satellite/Terrain/Roadmap tiles & 3D links")
 print(f"  - Breadcrumb Style Top Header & Subject Tabs: Verified across all pages and eras")
 print("========================================================")

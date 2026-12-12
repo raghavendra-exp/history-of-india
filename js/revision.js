@@ -1,19 +1,19 @@
 /**
  * Quick Revision & Pointer Notes Module (revision.js)
- * High-yield revision hub covering 80 ancient history topics and 37 comparison matrices.
- * Synthesizes R.S. Sharma, PMF IAS, Poonam Dalal Dahiya, and Spectrum.
+ * Complete Indian History High-Yield Revision Hub: 128 Modules & 62 Comparison Matrices
+ * Synthesizes R.S. Sharma, Poonam Dalal Dahiya, PMF IAS (Dr. Vishwjeet Kawar), Satish Chandra, & Spectrum (Rajiv Ahir).
  */
 
 const HistoryRevision = (() => {
   let revisionData = null;
+  let activeEra = 'all'; // 'all' | 'ancient' | 'medieval' | 'modern'
   let activeCategory = 'all';
-  let activeMode = 'pointers'; // 'pointers' | 'comprehensive' | 'tables'
+  let activeMode = 'pointers'; // 'pointers' | 'comprehensive' | 'tables' | 'diagrams'
   let searchQuery = '';
   let bookmarkedOnly = false;
   let expandedCards = new Set();
   let bookmarks = new Set();
 
-  // Load bookmarks from localStorage
   try {
     const saved = localStorage.getItem('hist_revision_bookmarks');
     if (saved) {
@@ -36,11 +36,40 @@ const HistoryRevision = (() => {
       const resp = await fetch('data/revision-notes.json');
       if (!resp.ok) throw new Error('Failed to load revision data');
       revisionData = await resp.json();
-      
+
+      // Check URL hash or query params for deep-linking (e.g. ?era=medieval or ?q=Mansabdari or #topic_95_med_akbar)
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('era') && ['ancient', 'medieval', 'modern'].includes(params.get('era'))) {
+        activeEra = params.get('era');
+      }
+      if (params.get('q')) {
+        searchQuery = params.get('q').toLowerCase().trim();
+        const input = document.getElementById('revisionSearchInput');
+        if (input) input.value = params.get('q');
+      }
+      if (params.get('mode') && ['pointers', 'comprehensive', 'tables', 'diagrams'].includes(params.get('mode'))) {
+        activeMode = params.get('mode');
+      }
+
       setupEventListeners();
+      syncEraButtons();
+      syncModeButtons();
       renderCategoryFilters();
       renderStats();
       render();
+
+      if (window.location.hash && window.location.hash.length > 1) {
+        const targetId = window.location.hash.slice(1);
+        const found = revisionData.topics.find(t => t.id === targetId);
+        if (found) {
+          expandedCards.add(found.id);
+          render();
+          setTimeout(() => {
+            const el = document.querySelector(`.rev-card[data-id="${found.id}"]`);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 120);
+        }
+      }
     } catch (err) {
       console.error(err);
       const container = document.getElementById('revisionCardsGrid');
@@ -53,14 +82,31 @@ const HistoryRevision = (() => {
   function renderStats() {
     if (!revisionData) return;
     const statsEl = document.getElementById('revisionStats');
+    const ancCount = revisionData.topics.filter(t => (t.era || 'ancient') === 'ancient').length;
+    const medCount = revisionData.topics.filter(t => t.era === 'medieval').length;
+    const modCount = revisionData.topics.filter(t => t.era === 'modern').length;
+    const totalImages = revisionData.topics.reduce((acc, t) => acc + (t.images ? t.images.length : 0), 0);
+
     if (statsEl) {
       statsEl.innerHTML = `
-        <div class="rev-stat-item"><span class="rev-stat-num">${revisionData.totalTopics}</span><span class="rev-stat-label">High-Yield Modules</span></div>
+        <div class="rev-stat-item"><span class="rev-stat-num">${revisionData.totalTopics}</span><span class="rev-stat-label">Syllabus Modules (${ancCount}A / ${medCount}M / ${modCount}Mod)</span></div>
         <div class="rev-stat-item"><span class="rev-stat-num">${revisionData.totalTables}</span><span class="rev-stat-label">Comparison Matrices</span></div>
-        <div class="rev-stat-item"><span class="rev-stat-num">6</span><span class="rev-stat-label">Mauryan Lithic Images</span></div>
+        <div class="rev-stat-item"><span class="rev-stat-num">${totalImages}+</span><span class="rev-stat-label">Lithic &amp; Revision Sheets</span></div>
         <div class="rev-stat-item"><span class="rev-stat-num" id="statBookmarks">${bookmarks.size}</span><span class="rev-stat-label">Bookmarked Topics</span></div>
       `;
     }
+  }
+
+  function syncEraButtons() {
+    document.querySelectorAll('.rev-era-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.era === activeEra);
+    });
+  }
+
+  function syncModeButtons() {
+    document.querySelectorAll('.rev-mode-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === activeMode);
+    });
   }
 
   function renderCategoryFilters() {
@@ -68,14 +114,15 @@ const HistoryRevision = (() => {
     const filterContainer = document.getElementById('categoryFilters');
     if (!filterContainer) return;
 
-    // Distinct categories
-    const categories = ['all', ...new Set(revisionData.topics.map(t => t.category))];
+    const eraScopedTopics = revisionData.topics.filter(t => activeEra === 'all' || (t.era || 'ancient') === activeEra);
+    const categories = ['all', ...new Set(eraScopedTopics.map(t => t.category))];
+    if (!categories.includes(activeCategory)) activeCategory = 'all';
 
     filterContainer.innerHTML = categories.map(cat => {
-      const label = cat === 'all' ? 'All 80+ Topics' : cat;
-      const count = cat === 'all' ? revisionData.topics.length : revisionData.topics.filter(t => t.category === cat).length;
+      const label = cat === 'all' ? `All ${activeEra === 'all' ? 'Complete' : capitalize(activeEra)} Topics` : cat;
+      const count = cat === 'all' ? eraScopedTopics.length : eraScopedTopics.filter(t => t.category === cat).length;
       const isActive = cat === activeCategory ? 'active' : '';
-      return `<button class="rev-filter-pill ${isActive}" data-category="${cat}">${label} <span class="pill-badge">${count}</span></button>`;
+      return `<button class="rev-filter-pill ${isActive}" data-category="${escapeHtml(cat)}">${escapeHtml(label)} <span class="pill-badge">${count}</span></button>`;
     }).join('');
 
     filterContainer.querySelectorAll('.rev-filter-pill').forEach(btn => {
@@ -89,12 +136,22 @@ const HistoryRevision = (() => {
   }
 
   function setupEventListeners() {
+    // Era switcher buttons
+    document.querySelectorAll('.rev-era-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeEra = btn.dataset.era;
+        activeCategory = 'all';
+        syncEraButtons();
+        renderCategoryFilters();
+        render();
+      });
+    });
+
     // Mode switcher buttons
     document.querySelectorAll('.rev-mode-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.rev-mode-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
         activeMode = btn.dataset.mode;
+        syncModeButtons();
         render();
       });
     });
@@ -130,7 +187,7 @@ const HistoryRevision = (() => {
     if (expandAllBtn) {
       expandAllBtn.addEventListener('click', () => {
         if (!revisionData) return;
-        revisionData.topics.forEach(t => expandedCards.add(t.id));
+        getFilteredTopics().forEach(t => expandedCards.add(t.id));
         render();
       });
     }
@@ -153,21 +210,23 @@ const HistoryRevision = (() => {
   function getFilteredTopics() {
     if (!revisionData) return [];
     return revisionData.topics.filter(t => {
-      // Category filter
+      const tEra = t.era || 'ancient';
+      if (activeEra !== 'all' && tEra !== activeEra) {
+        return false;
+      }
       if (activeCategory !== 'all' && t.category !== activeCategory) {
         return false;
       }
-      // Bookmark filter
       if (bookmarkedOnly && !bookmarks.has(t.id)) {
         return false;
       }
-      // Search filter
       if (searchQuery) {
         const titleMatch = t.title.toLowerCase().includes(searchQuery);
         const notesMatch = t.fullNotes.toLowerCase().includes(searchQuery);
         const pointersMatch = t.pointers.some(p => p.toLowerCase().includes(searchQuery));
         const keywordMatch = (t.examKeywords || []).some(k => k.toLowerCase().includes(searchQuery));
-        if (!titleMatch && !notesMatch && !pointersMatch && !keywordMatch) {
+        const srcMatch = (t.sourceBook || '').toLowerCase().includes(searchQuery);
+        if (!titleMatch && !notesMatch && !pointersMatch && !keywordMatch && !srcMatch) {
           return false;
         }
       }
@@ -178,10 +237,12 @@ const HistoryRevision = (() => {
   function render() {
     const grid = document.getElementById('revisionCardsGrid');
     const tableContainer = document.getElementById('comparisonTablesView');
+    const diagramContainer = document.getElementById('visualDiagramsView');
     if (!grid) return;
 
     if (activeMode === 'tables') {
       grid.style.display = 'none';
+      if (diagramContainer) diagramContainer.style.display = 'none';
       if (tableContainer) {
         tableContainer.style.display = 'block';
         renderComparisonTables();
@@ -189,8 +250,18 @@ const HistoryRevision = (() => {
       return;
     }
 
+    if (activeMode === 'diagrams') {
+      grid.style.display = 'none';
+      if (tableContainer) tableContainer.style.display = 'none';
+      if (diagramContainer) {
+        diagramContainer.style.display = 'block';
+      }
+      return;
+    }
+
     grid.style.display = 'grid';
     if (tableContainer) tableContainer.style.display = 'none';
+    if (diagramContainer) diagramContainer.style.display = 'none';
 
     const topicsToRender = getFilteredTopics();
 
@@ -199,7 +270,7 @@ const HistoryRevision = (() => {
         <div class="rev-no-results">
           <div style="font-size:2.5rem; margin-bottom:12px;">🔍</div>
           <h3>No revision topics match your filter</h3>
-          <p>Try clearing your search query "${searchQuery}" or switching the era category filter.</p>
+          <p>Try clearing your search query "${escapeHtml(searchQuery)}" or switching the era/category filter.</p>
           <button class="btn btn-outline btn-sm" onclick="HistoryRevision.resetFilters()">Reset All Filters</button>
         </div>
       `;
@@ -208,11 +279,9 @@ const HistoryRevision = (() => {
 
     grid.innerHTML = topicsToRender.map(topic => renderTopicCard(topic)).join('');
 
-    // Attach card event listeners
     grid.querySelectorAll('.rev-card').forEach(card => {
       const topicId = card.dataset.id;
-      
-      // Star button
+
       const starBtn = card.querySelector('.rev-star-btn');
       if (starBtn) {
         starBtn.addEventListener('click', (e) => {
@@ -221,7 +290,6 @@ const HistoryRevision = (() => {
         });
       }
 
-      // Copy button
       const copyBtn = card.querySelector('.rev-copy-btn');
       if (copyBtn) {
         copyBtn.addEventListener('click', (e) => {
@@ -230,7 +298,6 @@ const HistoryRevision = (() => {
         });
       }
 
-      // Expand / Toggle card
       const toggleBtn = card.querySelector('.rev-expand-toggle');
       if (toggleBtn) {
         toggleBtn.addEventListener('click', (e) => {
@@ -251,6 +318,8 @@ const HistoryRevision = (() => {
     const isExpanded = expandedCards.has(topic.id) || activeMode === 'comprehensive';
     const hasImages = topic.images && topic.images.length > 0;
     const hasTables = topic.tables && topic.tables.length > 0;
+    const eraTag = capitalize(topic.era || 'ancient');
+    const sourceLabel = topic.sourceBook || "R.S. Sharma • PMF IAS • Poonam Dalal Dahiya • Spectrum";
 
     let contentHtml = '';
 
@@ -266,7 +335,7 @@ const HistoryRevision = (() => {
         </div>
       `;
 
-      // If user expanded this card in pointers mode, show the full notes below
+      // Always show attached gallery preview OR show full deep-dive when expanded
       if (isExpanded) {
         contentHtml += `
           <div class="rev-deep-dive-panel">
@@ -276,9 +345,10 @@ const HistoryRevision = (() => {
             ${hasImages ? renderEmbeddedImages(topic.images) : ''}
           </div>
         `;
+      } else if (hasImages) {
+        contentHtml += renderEmbeddedImages(topic.images);
       }
     } else {
-      // Comprehensive mode
       contentHtml = `
         <div class="rev-comprehensive-view">
           <div class="rev-full-text">${formatFullNotes(topic.fullNotes)}</div>
@@ -293,9 +363,10 @@ const HistoryRevision = (() => {
         <div class="rev-card-header">
           <div class="rev-meta-left">
             <span class="rev-badge-sl">#${topic.slNo}</span>
+            <span class="rev-badge-era era-${topic.era || 'ancient'}">${eraTag}</span>
             <span class="rev-badge-cat">${escapeHtml(topic.category)}</span>
             ${hasTables ? '<span class="rev-badge-indicator">⚖️ Matrix</span>' : ''}
-            ${hasImages ? '<span class="rev-badge-indicator">🖼️ Photos</span>' : ''}
+            ${hasImages ? '<span class="rev-badge-indicator">🖼️ Visuals</span>' : ''}
           </div>
           <div class="rev-actions-right">
             <button class="rev-action-icon rev-star-btn" title="${isBookmarked ? 'Remove Bookmark' : 'Bookmark Topic'}">
@@ -304,7 +375,7 @@ const HistoryRevision = (() => {
             <button class="rev-action-icon rev-copy-btn" title="Copy Pointer Notes to Clipboard">
               📋
             </button>
-            <button class="rev-action-icon rev-expand-toggle" title="${isExpanded ? 'Collapse' : 'Expand Full Notes'}">
+            <button class="rev-action-icon rev-expand-toggle" title="${isExpanded ? 'Collapse' : 'Expand Full Notes & Tables'}">
               ${isExpanded ? '▲' : '▼'}
             </button>
           </div>
@@ -324,10 +395,10 @@ const HistoryRevision = (() => {
 
         <div class="rev-card-footer">
           <div class="rev-books-hint">
-            <span>📚 Canonical Source:</span> <em>India's Ancient Past (R.S. Sharma)</em> &bull; <em>PMF IAS</em> &bull; <em>Poonam Dalal Dahiya</em>
+            <span>📚 Source Synthesized:</span> <em>${escapeHtml(sourceLabel)}</em>
           </div>
           <div class="rev-footer-links">
-            <a href="practice.html?q=${encodeURIComponent(topic.title)}" class="rev-link-btn" title="Practice MCQs on this topic">🎯 Practice MCQs &rarr;</a>
+            <a href="practice.html?q=${encodeURIComponent(topic.title.split(':')[0].split('(')[0].trim())}" class="rev-link-btn" title="Practice MCQs on this topic">🎯 Practice MCQs &rarr;</a>
           </div>
         </div>
       </article>
@@ -336,14 +407,12 @@ const HistoryRevision = (() => {
 
   function formatFullNotes(text) {
     if (!text) return '';
-    // Format bold headings, subheadings, and paragraphs cleanly
     const safe = escapeHtml(text);
     return safe
       .split('\n\n')
       .map(p => {
         let formatted = p.trim();
-        // Bold title before colon
-        formatted = formatted.replace(/^([A-Za-z0-9\s—–\(\)\/&]+):/gm, '<strong>$1:</strong>');
+        formatted = formatted.replace(/^([A-Za-z0-9\s—–\(\)\/&,'-]+):/gm, '<strong>$1:</strong>');
         return `<p>${formatted.replace(/\n/g, '<br>')}</p>`;
       })
       .join('');
@@ -375,7 +444,7 @@ const HistoryRevision = (() => {
     if (!images || images.length === 0) return '';
     return `
       <div class="rev-image-gallery">
-        <h4 class="rev-subheading" style="margin-top:16px;">🖼️ Master Architectural &amp; Epigraphic Artifacts:</h4>
+        <h4 class="rev-subheading" style="margin-top:12px;">🖼️ Visual Revision Sheets &amp; Artifact Exhibits (Click to Zoom):</h4>
         <div class="rev-gallery-grid">
           ${images.map(img => `
             <figure class="rev-fig">
@@ -383,7 +452,7 @@ const HistoryRevision = (() => {
                 <img src="${img.path}" alt="${escapeHtml(img.caption)}" loading="lazy" onclick="HistoryRevision.openLightbox('${img.path}', '${escapeHtml(img.caption)}')">
               </div>
               <figcaption>
-                <span class="rev-fig-type">${escapeHtml(img.type || 'Artifact')}</span>
+                <span class="rev-fig-type">${escapeHtml(img.type || 'Visual')}</span>
                 ${escapeHtml(img.caption)}
               </figcaption>
             </figure>
@@ -397,22 +466,32 @@ const HistoryRevision = (() => {
     const container = document.getElementById('comparisonTablesView');
     if (!container || !revisionData) return;
 
-    const tables = revisionData.comparisonTables || [];
-    if (tables.length === 0) {
-      container.innerHTML = `<div class="rev-no-results">No comparison tables available.</div>`;
+    const allTables = revisionData.comparisonTables || [];
+    const scopedTables = allTables.filter(t => {
+      const eraOk = activeEra === 'all' || (t.era || 'ancient') === activeEra;
+      if (!eraOk) return false;
+      if (searchQuery) {
+        const txt = (t.topicTitle + ' ' + JSON.stringify(t.tableData)).toLowerCase();
+        if (!txt.includes(searchQuery)) return false;
+      }
+      return true;
+    });
+
+    if (scopedTables.length === 0) {
+      container.innerHTML = `<div class="rev-no-results">No comparison tables match your active filter or query.</div>`;
       return;
     }
 
     container.innerHTML = `
       <div class="rev-tables-intro">
-        <h2 style="margin:0 0 8px; font-family:var(--font-display); color:var(--ink);">37 Master Historical Comparison &amp; Reference Matrices</h2>
-        <p style="color:var(--ink-soft); margin-bottom:24px;">Structured comparative analytics synthesized across all 80 syllabus modules for UPSC Prelims classification and Mains comparative questions.</p>
+        <h2 style="margin:0 0 8px; font-family:var(--font-display); color:var(--ink);">${scopedTables.length} Master Historical Comparison &amp; Reference Matrices</h2>
+        <p style="color:var(--ink-soft); margin-bottom:24px;">Structured comparative analytics across Ancient, Medieval, and Modern India for rapid UPSC Prelims discrimination and Mains frameworks.</p>
       </div>
       <div class="rev-tables-stack">
-        ${tables.map((t, idx) => `
+        ${scopedTables.map((t, idx) => `
           <div class="rev-table-card">
             <div class="rev-table-header">
-              <span class="rev-table-badge">Matrix #${idx + 1} &bull; Topic #${t.topicSl}</span>
+              <span class="rev-table-badge">Matrix #${idx + 1} &bull; ${capitalize(t.era || 'ancient')} &bull; Module #${t.topicSl}</span>
               <h3 class="rev-table-title">${escapeHtml(t.topicTitle)}</h3>
             </div>
             <div class="rev-table-wrap">
@@ -458,7 +537,7 @@ const HistoryRevision = (() => {
     topic.pointers.forEach(p => {
       textToCopy += `• ${p.replace(/<[^>]+>/g, '')}\n`;
     });
-    textToCopy += `\nCOMPREHENSIVE NOTES:\n${topic.fullNotes}\n\n[Source: Complete History of India Revision Hub]`;
+    textToCopy += `\nCOMPREHENSIVE NOTES:\n${topic.fullNotes}\n\n[Source: ${topic.sourceBook || 'Complete History of India Revision Hub'}]`;
 
     navigator.clipboard.writeText(textToCopy).then(() => {
       showToast(`Copied "${topic.title}" pointer notes to clipboard!`);
@@ -471,13 +550,12 @@ const HistoryRevision = (() => {
     const visibleTopics = getFilteredTopics();
     if (visibleTopics.length === 0) return;
 
-    let fullBundle = `=== ANCIENT INDIAN HISTORY MASTER QUICK REVISION NOTES ===\n`;
-    fullBundle += `Total Modules: ${visibleTopics.length}\n`;
-    fullBundle += `Category: ${activeCategory}\n\n`;
+    let fullBundle = `=== INDIAN HISTORY MASTER QUICK REVISION NOTES ===\n`;
+    fullBundle += `Era: ${activeEra.toUpperCase()} | Modules: ${visibleTopics.length} | Category: ${activeCategory}\n\n`;
 
     visibleTopics.forEach(t => {
       fullBundle += `--------------------------------------------------------\n`;
-      fullBundle += `TOPIC #${t.slNo}: ${t.title} [${t.category}]\n`;
+      fullBundle += `MODULE #${t.slNo}: ${t.title} [${t.category}]\n`;
       fullBundle += `--------------------------------------------------------\n`;
       fullBundle += `KEY REVISION POINTERS:\n`;
       t.pointers.forEach(p => {
@@ -487,7 +565,7 @@ const HistoryRevision = (() => {
     });
 
     navigator.clipboard.writeText(fullBundle).then(() => {
-      showToast(`Copied ${visibleTopics.length} topic revision notes to clipboard!`);
+      showToast(`Copied ${visibleTopics.length} module pointer notes to clipboard!`);
     }).catch(err => {
       console.warn('Clipboard write error', err);
     });
@@ -535,9 +613,11 @@ const HistoryRevision = (() => {
   }
 
   function resetFilters() {
+    activeEra = 'all';
     activeCategory = 'all';
     searchQuery = '';
     bookmarkedOnly = false;
+    syncEraButtons();
     const input = document.getElementById('revisionSearchInput');
     if (input) input.value = '';
     const bookmarkBtn = document.getElementById('toggleBookmarksBtn');
@@ -549,9 +629,13 @@ const HistoryRevision = (() => {
     render();
   }
 
+  function capitalize(s) {
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+  }
+
   function escapeHtml(str) {
     if (!str) return '';
-    return str
+    return String(str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')

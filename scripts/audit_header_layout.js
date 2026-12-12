@@ -68,7 +68,7 @@ viewports.forEach(vp => {
   let showLinks = W > 1040;
   if (showLinks) {
     const hasBadges = W > 1320;
-    // 5 links: Timeline(~55), Art & Culture(~80 + 35 badge), Map Lab(~60), UPSC Hub(~68 + 32 badge), 27 Books(~62)
+    // 5 links: Timeline(~55), Art & Culture(~80 + 35 badge), Map Lab(~60), UPSC Hub(~68 + 32 badge), 29 Books(~62)
     // More dropdown: ~55
     const baseItems = [55, 80, 60, 68, 62, 55];
     const badgeAdd = hasBadges ? (35 + 32) : 0;
